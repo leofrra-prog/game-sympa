@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEON REGIME: The Collapse Protocol</title>
+    <style>
+        /* --- CONFIGURATION ESTHÉTIQUE & VARIABLES --- */
+        :root {
+            --bg-color: #050505;
+            --text-main: #e0e0e0;
+            --neon-cyan: #0ff;
+            --neon-magenta: #f0f;
+            --neon-green: #0f0;
+            --neon-yellow: #ff0;
+            --neon-red: #f00;
+            --scanline-color: rgba(0, 0, 0, 0.5);
+            --glass-bg: rgba(10, 10, 10, 0.95);
+            --font-main: 'Courier New', Courier, monospace;
+        }
+
+        * { box-sizing: border-box; user-select: none; }
+
+        body {
+            margin: 0;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: var(--font-main);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- EFFETS SCANLINES & CRT --- */
+        .scanlines {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.2) 50%, rgba(0,0,0,0.2));
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 999;
+            opacity: 0.6;
+        }
+        
+        @keyframes flicker {
+            0% { opacity: 0.97; }
+            5% { opacity: 0.95; }
+            10% { opacity: 0.9; }
+            15% { opacity: 0.95; }
+            100% { opacity: 0.97; }
+        }
+
+        body::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: rgba(18, 16, 16, 0.1);
+            opacity: 0;
+            z-index: 998;
+            pointer-events: none;
+            animation: flicker 0.15s infinite;
+        }
+
+        /* --- TYPOGRAPHIE & COULEURS --- */
+        h1, h2, h3 { text-transform: uppercase; margin: 0; letter-spacing: 2px; }
+        .text-cyan { color: var(--neon-cyan); text-shadow: 0 0 5px var(--neon-cyan); }
+        .text-magenta { color: var(--neon-magenta); text-shadow: 0 0 5px var(--neon-magenta); }
+        .text-green { color: var(--neon-green); text-shadow: 0 0 5px var(--neon-green); }
+        .text-yellow { color: var(--neon-yellow); text-shadow: 0 0 5px var(--neon-yellow); }
+        .text-red { color: var(--neon-red); text-shadow: 0 0 5px var(--neon-red); }
+
+        /* --- UI LAYOUT --- */
+        /* HEADER */
+        header {
+            border-bottom: 2px solid var(--neon-cyan);
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #000;
+            box-shadow: 0 0 15px var(--neon-cyan);
+            z-index: 10;
+        }
+
+        .resource-bar {
+            display: flex;
+            gap: 20px;
+            font-size: 0.9rem;
+        }
+
+        .res-item { display: flex; flex-direction: column; align-items: center; }
+        .res-val { font-size: 1.2rem; font-weight: bold; }
+
+        /* MAIN CONTENT */
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 20px;
+        }
+
+        #log-container {
+            width: 80%;
+            height: 200px;
+            overflow-y: auto;
+            border: 1px solid var(--neon-magenta);
+            padding: 10px;
+            margin-bottom: 20px;
+            background: rgba(0,0,0,0.8);
+            box-shadow: 0 0 10px var(--neon-magenta) inset;
+            font-size: 0.85rem;
+        }
+        
+        .log-entry { margin-bottom: 5px; border-bottom: 1px dashed #333; padding-bottom: 2px; }
+        .log-bad { color: var(--neon-red); }
+        .log-good { color: var(--neon-green); }
+        .log-info { color: var(--text-main); }
+
+        #end-cycle-btn {
+            background: black;
+            color: var(--neon-red);
+            border: 2px solid var(--neon-red);
+            padding: 20px 40px;
+            font-size: 1.5rem;
+            font-family: var(--font-main);
+            text-transform: uppercase;
+            cursor: pointer;
+            box-shadow: 0 0 20px var(--neon-red);
+            transition: all 0.2s;
+            animation: pulse-red 2s infinite;
+        }
+        #end-cycle-btn:hover { background: var(--neon-red); color: black; }
+        #end-cycle-btn:active { transform: scale(0.95); }
+
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 10px var(--neon-red); }
+            50% { box-shadow: 0 0 30px var(--neon-red); }
+            100% { box-shadow: 0 0 10px var(--neon-red); }
+        }
+
+        /* FOOTER NAV */
+        footer {
+            border-top: 2px solid var(--neon-green);
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            background: #000;
+            z-index: 10;
+        }
+
+        .nav-btn {
+            background: transparent;
+            color: var(--neon-green);
+            border: 1px solid var(--neon-green);
+            padding: 10px 20px;
+            cursor: pointer;
+            font-family: var(--font-main);
+            text-transform: uppercase;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .nav-btn:hover { background: var(--neon-green); color: black; box-shadow: 0 0 15px var(--neon-green); }
+
+        /* --- FENÊTRES (MODALES) --- */
+        .window {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 500px;
+            background: var(--glass-bg);
+            border: 2px solid var(--neon-yellow);
+            box-shadow: 0 0 15px var(--neon-yellow), inset 0 0 20px rgba(0,0,0,0.8);
+            display: none; /* Caché par défaut */
+            flex-direction: column;
+            z-index: 100;
+        }
+        
+        .window.visible { display: flex; }
+
+        .window-header {
+            background: var(--neon-yellow);
+            color: black;
+            padding: 5px 10px;
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            align-items: center;
+        }
+
+        .close-btn { cursor: pointer; font-weight: bold; }
+        .window-content { padding: 20px; max-height: 60vh; overflow-y: auto; }
+
+        /* Styles spécifiques aux fenêtres */
+        .window-budget { border-color: var(--neon-cyan); box-shadow: 0 0 15px var(--neon-cyan); }
+        .window-budget .window-header { background: var(--neon-cyan); }
+        
+        .window-map { border-color: var(--neon-magenta); box-shadow: 0 0 15px var(--neon-magenta); }
+        .window-map .window-header { background: var(--neon-magenta); }
+        
+        .window-event { border-color: var(--neon-red); box-shadow: 0 0 20px var(--neon-red); z-index: 200; width: 600px;}
+        .window-event .window-header { background: var(--neon-red); }
+
+        /* SLIDERS */
+        .slider-group { margin-bottom: 15px; border-bottom: 1px solid #333; padding-bottom: 10px; }
+        .slider-label { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.9rem; }
+        input[type=range] { width: 100%; accent-color: var(--neon-cyan); background: #333; }
+        
+        /* CARTE */
+        #city-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 4px;
+            width: 100%;
+            aspect-ratio: 1;
+            background: #111;
+            padding: 4px;
+            border: 1px solid #333;
+        }
+        .district {
+            background: #222;
+            transition: all 0.5s;
+            position: relative;
+        }
+        .district.healthy { background: var(--neon-cyan); box-shadow: 0 0 10px var(--neon-cyan); }
+        .district.poor { background: #555; border: 1px solid var(--neon-yellow); }
+        .district.critical { background: #300; border: 1px solid var(--neon-red); animation: flash 1s infinite; }
+        .district.ruin { background: black; border: 1px dashed #333; }
+
+        @keyframes flash { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
+
+        /* GAME OVER */
+        #game-over-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: black; z-index: 2000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+        #game-over-screen h1 { font-size: 4rem; color: var(--neon-red); margin-bottom: 20px; }
+
+    </style>
+</head>
+<body>
+
+    <div class="scanlines"></div>
+
+    <header>
+        <div class="text-cyan" style="font-weight:bold; font-size: 1.2rem;">NEON REGIME</div>
+        <div class="resource-bar">
+            <div class="res-item"><span class="text-yellow">CREDITS</span><span id="res-credits" class="res-val">1000</span></div>
+            <div class="res-item"><span class="text-magenta">ORDRE</span><span id="res-order" class="res-val">50%</span></div>
+            <div class="res-item"><span class="text-cyan">ÉNERGIE</span><span id="res-energy" class="res-val">100MW</span></div>
+            <div class="res-item"><span class="text-green">POP</span><span id="res-pop" class="res-val">5.0M</span></div>
+        </div>
+        <div>
+            <div>CYCLE: <span id="game-cycle">1</span></div>
+            <div>LVL: <span id="game-level">1</span></div>
+        </div>
+    </header>
+
+    <main>
+        <div id="log-container">
+            <div class="log-entry log-info">> SYSTEM BOOT... PROTOCOL INITIATED.</div>
+            <div class="log-entry log-info">> BIENVENUE, GOUVERNEUR. LA VILLE EST AU BORD DU GOUFFRE.</div>
+        </div>
+        <button id="end-cycle-btn">FIN DU CYCLE</button>
+    </main>
+
+    <footer>
+        <button class="nav-btn" onclick="ui.toggleWindow('win-budget')">$$ BUDGET</button>
+        <button class="nav-btn" onclick="ui.toggleWindow('win-map')">## CARTE</button>
+        <button class="nav-btn" onclick="ui.toggleWindow('win-data')">?? ÉTAT</button>
+    </footer>
+
+    <div id="win-budget" class="window window-budget">
+        <div class="window-header">
+            <span>ALLOCATION BUDGÉTAIRE</span>
+            <span class="close-btn" onclick="ui.toggleWindow('win-budget')">[X]</span>
+        </div>
+        <div class="window-content">
+            <p class="text-yellow" style="font-size:0.8rem; margin-bottom:15px;">ATTENTION: Les allocations sont déduites à la fin du cycle. Le découvert augmente le chaos.</p>
+            
+            <div class="slider-group">
+                <div class="slider-label"><span class="text-red">MILICE / SÉCURITÉ</span> <span id="val-sec">0</span>Cr</div>
+                <input type="range" min="0" max="1000" step="50" value="0" oninput="game.updateAlloc('security', this.value)">
+                <small style="color:#777">Impact: ++Ordre, Risque de violence</small>
+            </div>
+
+            <div class="slider-group">
+                <div class="slider-label"><span class="text-cyan">INFRA / ÉNERGIE</span> <span id="val-infra">0</span>Cr</div>
+                <input type="range" min="0" max="1000" step="50" value="0" oninput="game.updateAlloc('infra', this.value)">
+                <small style="color:#777">Impact: ++Énergie, Répare carte</small>
+            </div>
+
+            <div class="slider-group">
+                <div class="slider-label"><span class="text-magenta">PROPAGANDE</span> <span id="val-prop">0</span>Cr</div>
+                <input type="range" min="0" max="500" step="25" value="0" oninput="game.updateAlloc('propaganda', this.value)">
+                <small style="color:#777">Impact: +Ordre (Cheap), Risque Scandale</small>
+            </div>
+
+            <div class="slider-group">
+                <div class="slider-label"><span class="text-green">RECHERCHE</span> <span id="val-tech">0</span>Cr</div>
+                <input type="range" min="0" max="1000" step="50" value="0" oninput="game.updateAlloc('tech', this.value)">
+                <small style="color:#777">Impact: +XP, Level Up</small>
+            </div>
+
+            <div class="slider-group">
+                <div class="slider-label"><span class="text-yellow">BIEN-ÊTRE</span> <span id="val-welfare">0</span>Cr</div>
+                <input type="range" min="0" max="2000" step="100" value="0" oninput="game.updateAlloc('welfare', this.value)">
+                <small style="color:#777">Impact: --Déclin Ordre, Coût EXTRÊME</small>
+            </div>
+
+            <div style="text-align:right; border-top:1px solid #555; padding-top:10px;">
+                TOTAL PRÉVU: <span id="total-budget" class="text-red">0</span> Cr
+            </div>
+        </div>
+    </div>
+
+    <div id="win-map" class="window window-map">
+        <div class="window-header">
+            <span>SURVEILLANCE SATELLITE</span>
+            <span class="close-btn" onclick="ui.toggleWindow('win-map')">[X]</span>
+        </div>
+        <div class="window-content" style="display:flex; justify-content:center;">
+            <div id="city-grid">
+                </div>
+        </div>
+        <div style="padding: 10px; font-size: 0.8rem; color:#888; text-align:center;">
+            CYAN: Stable | GRIS: Dégradé | ROUGE: Critique/Émeute
+        </div>
+    </div>
+
+    <div id="win-data" class="window">
+        <div class="window-header">
+            <span>DONNÉES D'ÉTAT</span>
+            <span class="close-btn" onclick="ui.toggleWindow('win-data')">[X]</span>
+        </div>
+        <div class="window-content">
+            <h3 class="text-green">RAPPORT GOUVERNEMENTAL</h3>
+            <p>XP Actuelle: <span id="data-xp">0</span> / <span id="data-next-xp">100</span></p>
+            <p>Bonus Passifs Actifs: <span id="data-passives" class="text-cyan">Aucun</span></p>
+            <hr style="border-color:#333">
+            <p>Coût Population: <span id="data-pop-cost" class="text-red">0</span> Cr/cycle</p>
+            <p>Revenus Taxes: <span id="data-taxes" class="text-green">0</span> Cr/cycle</p>
+            <p>Déclin Ordre Naturel: <span id="data-decay" class="text-red">-5%</span> /cycle</p>
+        </div>
+    </div>
+
+    <div id="event-modal" class="window window-event" style="display:none;">
+        <div class="window-header">
+            <span id="event-title">ALERTE PRIORITAIRE</span>
+        </div>
+        <div class="window-content">
+            <p id="event-desc" style="font-size: 1rem; line-height: 1.5; color: #fff; margin-bottom: 20px;"></p>
+            <div id="event-impacts" style="background: rgba(255,0,0,0.1); padding: 10px; border-left: 3px solid var(--neon-red); font-family: monospace;">
+                </div>
+            <button onclick="ui.closeEvent()" style="width:100%; margin-top:20px; background:var(--neon-red); border:none; padding:10px; color:black; font-weight:bold; cursor:pointer;">ACCEPTER LE RAPPORT</button>
+        </div>
+    </div>
+
+    <div id="game-over-screen">
+        <h1>ÉCHEC DU SYSTÈME</h1>
+        <p class="text-cyan" style="font-size:1.5rem">VOTRE RÉGIME S'EST EFFONDRÉ.</p>
+        <p>CYCLES SURVÉCUS: <span id="final-score" class="text-yellow">0</span></p>
+        <button onclick="location.reload()" style="margin-top:30px; padding:15px 30px; background:var(--neon-green); border:none; font-size:1.2rem; cursor:pointer;">REDÉMARRER PROTOCOLE</button>
+    </div>
+
+    <script>
+        /**
+         * NEON REGIME ENGINE
+         * Structure:
+         * - GameState: Données brutes
+         * - Config: Constantes d'équilibrage
+         * - UI: Manipulation du DOM
+         * - MapSystem: Gestion de la grille
+         * - EventSystem: Banque d'événements et RNG
+         * - GameEngine: Logique principale (Tour par tour)
+         */
+
+        const Config = {
+            START_CREDITS: 2000,
+            START_ORDER: 60,
+            START_ENERGY: 100,
+            START_POP: 5.0, // Millions
+            POP_TAX_RATE: 200, // Credits par Million
+            POP_COST_RATE: 100, // Coût par Million
+            BASE_ORDER_DECAY: 3, // Perte par tour
+            CRITICAL_THRESHOLD: 20 // En dessous de ça, c'est la zone rouge
+        };
+
+        const GameState = {
+            cycle: 1,
+            level: 1,
+            xp: 0,
+            xpToNext: 100,
+            
+            credits: Config.START_CREDITS,
+            order: Config.START_ORDER,
+            energy: Config.START_ENERGY,
+            pop: Config.START_POP,
+
+            allocations: {
+                security: 0,
+                infra: 0,
+                propaganda: 0,
+                tech: 0,
+                welfare: 0
+            },
+
+            passives: [], // Liste des bonus débloqués
+            isGameOver: false
+        };
+
+        // --- UI MANAGER ---
+        const ui = {
+            toggleWindow: (id) => {
+                const win = document.getElementById(id);
+                // Si on ferme, on cache juste. Si on ouvre, on met un z-index haut.
+                if(win.style.display === 'flex') {
+                    win.style.display = 'none';
+                } else {
+                    document.querySelectorAll('.window').forEach(w => w.style.display = 'none'); // Fermer les autres
+                    win.style.display = 'flex';
+                }
+            },
+            
+            log: (msg, type = 'info') => {
+                const container = document.getElementById('log-container');
+                const div = document.createElement('div');
+                div.className = `log-entry log-${type}`;
+                div.innerHTML = `[CYCLES:${GameState.cycle}] ${msg}`;
+                container.prepend(div); // Plus récent en haut
+            },
+
+            updateStats: () => {
+                document.getElementById('res-credits').innerText = Math.floor(GameState.credits);
+                document.getElementById('res-order').innerText = Math.floor(GameState.order) + '%';
+                document.getElementById('res-energy').innerText = Math.floor(GameState.energy) + 'MW';
+                document.getElementById('res-pop').innerText = GameState.pop.toFixed(2) + 'M';
+                document.getElementById('game-cycle').innerText = GameState.cycle;
+                document.getElementById('game-level').innerText = GameState.level;
+
+                // Data Window updates
+                const taxIncome = Math.floor(GameState.pop * Config.POP_TAX_RATE);
+                const popCost = Math.floor(GameState.pop * Config.POP_COST_RATE);
+                document.getElementById('data-xp').innerText = GameState.xp;
+                document.getElementById('data-next-xp').innerText = GameState.xpToNext;
+                document.getElementById('data-taxes').innerText = taxIncome;
+                document.getElementById('data-pop-cost').innerText = popCost;
+                document.getElementById('data-decay').innerText = "-" + (Config.BASE_ORDER_DECAY + (GameState.level * 0.5)) + "%";
+
+                // Visual Warning
+                document.getElementById('res-order').className = GameState.order < 30 ? 'res-val text-red' : 'res-val';
+                document.getElementById('res-credits').className = GameState.credits < 0 ? 'res-val text-red' : 'res-val';
+            },
+
+            showEvent: (title, desc, impacts) => {
+                document.getElementById('event-title').innerText = title;
+                document.getElementById('event-desc').innerHTML = desc;
+                document.getElementById('event-impacts').innerHTML = impacts.map(i => `<div>> ${i}</div>`).join('');
+                document.getElementById('event-modal').style.display = 'flex';
+            },
+
+            closeEvent: () => {
+                document.getElementById('event-modal').style.display = 'none';
+                if(GameState.isGameOver) ui.triggerGameOver();
+            },
+
+            triggerGameOver: () => {
+                document.getElementById('final-score').innerText = GameState.cycle;
+                document.getElementById('game-over-screen').style.display = 'flex';
+            }
+        };
+
+        // --- MAP SYSTEM ---
+        const mapSystem = {
+            gridSize: 25, // 5x5
+            init: () => {
+                const grid = document.getElementById('city-grid');
+                grid.innerHTML = '';
+                for(let i=0; i<mapSystem.gridSize; i++) {
+                    let d = document.createElement('div');
+                    d.className = 'district healthy';
+                    d.id = `district-${i}`;
+                    grid.appendChild(d);
+                }
+            },
+            update: () => {
+                // La carte reflète l'état global.
+                // Si l'énergie manque, les districts s'éteignent (black/ruin).
+                // Si l'ordre manque, les districts clignotent (critical).
+                
+                const cells = document.querySelectorAll('.district');
+                const energyRatio = GameState.energy / 100; // base 100MW
+                const orderRatio = GameState.order / 100;
+
+                cells.forEach(cell => {
+                    // Reset
+                    cell.className = 'district';
+                    
+                    const rand = Math.random();
+                    
+                    if (energyRatio < 0.2 && rand > 0.3) {
+                        cell.classList.add('ruin'); // Blackout
+                    } else if (orderRatio < 0.3 && rand > 0.5) {
+                        cell.classList.add('critical'); // Émeutes
+                    } else if (orderRatio < 0.6 || energyRatio < 0.6) {
+                        cell.classList.add('poor');
+                    } else {
+                        cell.classList.add('healthy');
+                    }
+                });
+            }
+        };
+
+        // --- EVENT SYSTEM ---
+        const eventSystem = {
+            events: [
+                {
+                    title: "PANNE RÉSEAU SECTEUR 4",
+                    text: "Les vieux générateurs à fusion ont lâché. Le quartier industriel est dans le noir. Les gangs profitent de l'obscurité pour piller.",
+                    effect: () => { 
+                        GameState.energy -= 15; 
+                        GameState.order -= 5;
+                        return ["-15 MW Énergie", "-5% Ordre Public"];
+                    }
+                },
+                {
+                    title: "ÉPIDÉMIE SYNTHÉTIQUE",
+                    text: "Une nouvelle drogue cybernétique, le 'Neon Dust', ravage les bas-fonds. La productivité chute, les hôpitaux sont débordés.",
+                    effect: () => { 
+                        GameState.pop -= 0.2; 
+                        GameState.credits -= 200;
+                        return ["-200,000 Habitants", "-200 Crédits (Frais médicaux)"];
+                    }
+                },
+                {
+                    title: "CORRUPTION DÉVOILÉE",
+                    text: "Un hacker du collectif 'Zero-Day' a publié vos comptes offshore. La population est furieuse.",
+                    effect: () => { 
+                        GameState.order -= 15; 
+                        return ["-15% Ordre Public (Scandale)"];
+                    }
+                },
+                {
+                    title: "PLUIE ACIDE",
+                    text: "Les filtres atmosphériques ont cédé. Une pluie corrosive détruit les infrastructures de surface.",
+                    effect: () => { 
+                        GameState.energy -= 10; 
+                        GameState.credits -= 100;
+                        return ["-10 MW Énergie", "-100 Crédits (Réparations)"];
+                    }
+                },
+                {
+                    title: "MARCHÉ NOIR FLORISSANT",
+                    text: "Le crime organisé injecte de l'argent dans l'économie parallèle. Vous arrivez à en taxer une partie, mais l'autorité s'effrite.",
+                    effect: () => { 
+                        GameState.credits += 400; 
+                        GameState.order -= 8;
+                        return ["+400 Crédits", "-8% Ordre Public"];
+                    }
+                },
+                {
+                    title: "MANIF I.A.",
+                    text: "Les androïdes ouvriers demandent des droits. Les réprimer coûte cher, les ignorer bloque la production.",
+                    effect: () => {
+                        GameState.credits -= 300;
+                        GameState.order -= 5;
+                        return ["-300 Crédits (Perte prod)", "-5% Ordre Public"];
+                    }
+                }
+            ],
+            trigger: () => {
+                // 20% de chance qu'il ne se passe rien (calme avant la tempête)
+                if(Math.random() > 0.8) {
+                    ui.log("Aucun incident majeur détecté ce cycle.", "good");
+                    return;
+                }
+
+                const ev = eventSystem.events[Math.floor(Math.random() * eventSystem.events.length)];
+                const impacts = ev.effect();
+                ui.showEvent(ev.title, ev.text, impacts);
+                ui.log(`ÉVÉNEMENT: ${ev.title}`, "bad");
+            }
+        };
+
+        // --- GAME ENGINE ---
+        const game = {
+            init: () => {
+                mapSystem.init();
+                ui.updateStats();
+                
+                // Event Listeners
+                document.getElementById('end-cycle-btn').addEventListener('click', game.nextCycle);
+            },
+
+            updateAlloc: (type, val) => {
+                GameState.allocations[type] = parseInt(val);
+                document.getElementById(`val-${type}`).innerText = val;
+                
+                // Calc Total
+                let total = Object.values(GameState.allocations).reduce((a, b) => a + b, 0);
+                document.getElementById('total-budget').innerText = total;
+            },
+
+            checkLevelUp: () => {
+                if (GameState.xp >= GameState.xpToNext) {
+                    GameState.level++;
+                    GameState.xp -= GameState.xpToNext;
+                    GameState.xpToNext = Math.floor(GameState.xpToNext * 1.5);
+                    
+                    ui.log(`NIVEAU SUPÉRIEUR: ${GameState.level}. La population devient plus exigeante.`, "good");
+                    // Augmenter difficulté : Pop cost augmente
+                    Config.POP_COST_RATE += 20;
+                }
+            },
+
+            nextCycle: () => {
+                if(GameState.isGameOver) return;
+
+                // 1. CALCULS FINANCIERS
+                let income = GameState.pop * Config.POP_TAX_RATE;
+                let expenses = (GameState.pop * Config.POP_COST_RATE);
+                
+                // Coût des ministères
+                let budgetCost = Object.values(GameState.allocations).reduce((a, b) => a + b, 0);
+                expenses += budgetCost;
+
+                GameState.credits += (income - expenses);
+
+                // 2. EFFETS DES MINISTÈRES
+                // Milice
+                let secEffect = GameState.allocations.security / 100; // ex: 500cr = +5% ordre potentiel
+                GameState.order += (secEffect * 0.5); // Gain net
+
+                // Energie
+                let infraEffect = GameState.allocations.infra / 50; 
+                GameState.energy += (infraEffect - 5); // Consommation naturelle de base ~5MW
+
+                // Propagande
+                let propEffect = GameState.allocations.propaganda / 50;
+                // RNG : Si échec critique
+                if(GameState.allocations.propaganda > 0 && Math.random() < 0.1) {
+                    ui.log("ÉCHEC PROPAGANDE: Fake news détectées !", "bad");
+                    GameState.order -= 10;
+                } else {
+                    GameState.order += propEffect;
+                }
+
+                // Recherche
+                let techEffect = GameState.allocations.tech / 20;
+                GameState.xp += Math.floor(techEffect);
+
+                // Bien-être (Réduit le decay)
+                let welfareMitigation = GameState.allocations.welfare / 200; // max reduction
+
+                // 3. DÉGRADATION NATURELLE
+                let decay = Config.BASE_ORDER_DECAY + (GameState.level * 0.5);
+                decay -= welfareMitigation;
+                if(decay < 0) decay = 0;
+                
+                // Pénalités si manque de ressources
+                if(GameState.credits < 0) {
+                    ui.log("DÉFICIT BUDGÉTAIRE: Confiance en baisse.", "bad");
+                    decay += 5; // Enorme pénalité
+                }
+                if(GameState.energy < 20) {
+                    ui.log("BLACKOUT: Panique généralisée.", "bad");
+                    decay += 10;
+                }
+
+                GameState.order -= decay;
+
+                // Cap stats
+                if(GameState.order > 100) GameState.order = 100;
+                if(GameState.energy > 200) GameState.energy = 200; // Max storage
+
+                // 4. VERIFICATIONS
+                game.checkLevelUp();
+                
+                GameState.cycle++;
+                mapSystem.update();
+                ui.updateStats();
+
+                // 5. GAME OVER CHECK
+                if(GameState.order <= 0 || GameState.pop <= 0) {
+                    GameState.isGameOver = true;
+                    ui.log("GOUVERNEMENT RENVERSÉ.", "bad");
+                }
+
+                // 6. TRIGGER EVENT (Si pas mort)
+                if(!GameState.isGameOver) {
+                    eventSystem.trigger();
+                } else {
+                    ui.triggerGameOver();
+                }
+            }
+        };
+
+        // Start
+        window.onload = game.init;
+
+    </script>
+</body>
+</html>
